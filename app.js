@@ -130,11 +130,12 @@
 
     // sales drill-down
     var list = D.sales.filter(function (s) { return s.date >= ws && s.date <= we && (S.emp === 'team' || s.employee === S.emp); });
-    var adj = list.reduce(function (a, s) { return a + s.adj; }, 0);
+    var adj = list.reduce(function (a, s) { return a + (s.ao ? 0 : s.adj); }, 0);
+    var nao = list.filter(function (s) { return s.ao; }).length, aoSum = list.reduce(function (a, s) { return a + (s.ao ? s.net : 0); }, 0);
     var wi = {};
     list.forEach(function (s) { s.items.forEach(function (it) { var x = wi[it[0]] || (wi[it[0]] = { qty: 0, price: it[2] }); x.qty += it[1]; }); });
     var wiRows = Object.keys(wi).sort(function (a, b) { return wi[b].qty * wi[b].price - wi[a].qty * wi[a].price; });
-    h += '<section><h2>Sales · ' + esc(who) + ' · ' + md(ws) + ' – ' + md(through) + '</h2><p class="muted">' + list.length + ' sales' + (adj ? ' · adjustments ' + signed(adj) : '') + ' · tap a sale for details</p>' +
+    h += '<section><h2>Sales · ' + esc(who) + ' · ' + md(ws) + ' – ' + md(through) + '</h2><p class="muted">' + list.length + ' sales' + (adj ? ' · adjustments ' + signed(adj) : '') + (nao ? ' · incl. ' + nao + ' amount-only (' + signed(aoSum) + ')' : '') + ' · tap a sale for details</p>' +
       '<label class="muted"><input type="checkbox" id="rawTog"' + (S.raw ? ' checked' : '') + '> Expand all</label><div>' +
       list.map(function (s) { return saleHtml(s, S.raw); }).join('') + '</div>';
     if (wiRows.length) {
@@ -162,11 +163,13 @@
     return '<div class="b"><span>' + esc(label) + '</span><span class="track"><span class="fill" style="display:block;width:' + Math.round(Math.max(v, 0) / max * 100) + '%"></span></span><span>' + esc(disp) + ' <span class="sub">' + esc(sub) + '</span></span></div>';
   }
   function saleHtml(s, open, showWeek) {
-    var items = s.items.map(function (it) { return it[1] + ' × ' + esc(it[0]) + ' @ ' + money(it[2]) + ' = ' + money(it[1] * it[2]); }).join('<br>');
+    var ao = !!s.ao;
+    var items = ao ? '<b>Amount only</b> · ' + (s.net < 0 ? 'subtracted from' : 'added to') + ' ' + esc(s.employee) + '’s total'
+      : s.items.map(function (it) { return it[1] + ' × ' + esc(it[0]) + ' @ ' + money(it[2]) + ' = ' + money(it[1] * it[2]); }).join('<br>');
     var list = s.items.reduce(function (a, it) { return a + it[1] * it[2]; }, 0);
-    return '<details class="sale"' + (open ? ' open' : '') + '><summary><div><div class="who">' + esc(s.employee) + (s.flags.length ? '<span class="flag">Check</span>' : '') + '</div><div class="when">' + dow(s.date) + ' ' + md(s.date) + ' · ' + esc(s.time) + ' · ' + s.n + (s.n === 1 ? ' item' : ' items') + '</div></div><div class="amt">' + money(s.net) + '</div></summary><div class="body">' +
+    return '<details class="sale"' + (open ? ' open' : '') + '><summary><div><div class="who">' + esc(s.employee) + (ao ? '<span class="flag ao">Amount only</span>' : '') + (s.flags.length ? '<span class="flag">Check</span>' : '') + '</div><div class="when">' + dow(s.date) + ' ' + md(s.date) + ' · ' + esc(s.time) + ' · ' + (ao ? 'amount only, no items' : s.n + (s.n === 1 ? ' item' : ' items')) + '</div></div><div class="amt">' + money(s.net) + '</div></summary><div class="body">' +
       '<div>' + items + '</div>' +
-      '<div>Items ' + money(list) + (s.adj ? ' · adjustment <b>' + signed(s.adj) + '</b>' : '') + ' · net <b>' + money(s.net) + '</b></div>' +
+      (ao ? '<div>Amount only <b>' + signed(s.net) + '</b> · net <b>' + money(s.net) + '</b></div>' : '<div>Items ' + money(list) + (s.adj ? ' · adjustment <b>' + signed(s.adj) + '</b>' : '') + ' · net <b>' + money(s.net) + '</b></div>') +
       '<div class="muted">Posted by ' + esc(s.sender) + '</div>' +
       (s.flags.length ? '<div>' + s.flags.map(function (f) { return '<span class="flag">' + esc(f) + '</span>'; }).join(' ') + '</div>' : '') +
       '<div class="raw">' + esc(s.raw) + '</div></div></details>';
