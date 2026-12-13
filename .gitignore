@@ -1,0 +1,7 @@
+.token
+.env
+*.log
+logs/
+_chat.txt
+node_modules/
+.DS_Store
